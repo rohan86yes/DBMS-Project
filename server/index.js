@@ -44,11 +44,22 @@ app.get('/api/notes', (req, res) => {
 });
 
 app.get('/api/notes/:id', (req, res) => {
+  const { user_id } = req.query;
   const note = db.prepare('SELECT * FROM Notes WHERE note_id = ?').get(req.params.id);
   if (!note) return res.status(404).json({ error: 'Note not found' });
   
+  let role = 'none';
+  if (user_id) {
+    if (note.owner_id == user_id) {
+      role = 'owner';
+    } else {
+      const perm = db.prepare('SELECT role FROM Permissions WHERE note_id = ? AND user_id = ?').get(req.params.id, user_id);
+      if (perm) role = perm.role;
+    }
+  }
+  
   const versions = db.prepare('SELECT * FROM Note_Versions WHERE note_id = ? ORDER BY created_at DESC').all(req.params.id);
-  res.json({ ...note, content: versions.length ? versions[0].content : '', versions });
+  res.json({ ...note, content: versions.length ? versions[0].content : '', versions, role });
 });
 
 app.post('/api/notes', (req, res) => {

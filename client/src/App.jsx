@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Folder, FileText, Plus, Save, Clock, ChevronRight, Menu } from 'lucide-react';
+import { Folder, FileText, Plus, Save, Clock, ChevronRight, Menu, Trash2, Share2, Users } from 'lucide-react';
 import { format } from 'date-fns';
 
 const API_BASE = 'http://localhost:3000/api';
@@ -19,11 +19,21 @@ function App() {
   const [editorTitle, setEditorTitle] = useState('');
   const [editorContent, setEditorContent] = useState('');
 
+  const [isSharing, setIsSharing] = useState(false);
+  const [shareUserId, setShareUserId] = useState('');
+  const [shareRole, setShareRole] = useState('viewer');
+
   useEffect(() => {
     fetchUsers();
     fetchFolders();
-    fetchNotes();
   }, []);
+
+  useEffect(() => {
+    if (currentUser) {
+      fetchNotes();
+      setSelectedNote(null);
+    }
+  }, [currentUser]);
 
   const fetchUsers = async () => {
     try {
@@ -42,15 +52,16 @@ function App() {
   };
 
   const fetchNotes = async () => {
+    if (!currentUser) return;
     try {
-      const res = await fetch(`${API_BASE}/notes`);
+      const res = await fetch(`${API_BASE}/notes?user_id=${currentUser.user_id}`);
       setNotes(await res.json());
     } catch (e) { console.error('Failed to fetch notes', e); }
   };
 
   const selectNote = async (note) => {
     try {
-      const res = await fetch(`${API_BASE}/notes/${note.note_id}`);
+      const res = await fetch(`${API_BASE}/notes/${note.note_id}?user_id=${currentUser.user_id}`);
       const data = await res.json();
       setSelectedNote(data);
       setEditorTitle(data.title);
@@ -108,6 +119,28 @@ function App() {
       fetchNotes();
       selectNote({ ...selectedNote, title: editorTitle, content: editorContent });
     } catch (e) { console.error('Failed to save note', e); }
+  };
+
+  const deleteNote = async () => {
+    if (!selectedNote || !confirm('Are you sure you want to delete this note?')) return;
+    try {
+      await fetch(`${API_BASE}/notes/${selectedNote.note_id}`, { method: 'DELETE' });
+      setSelectedNote(null);
+      fetchNotes();
+    } catch (e) { console.error('Failed to delete note', e); }
+  };
+
+  const shareNote = async () => {
+    if (!selectedNote || !shareUserId) return;
+    try {
+      await fetch(`${API_BASE}/notes/${selectedNote.note_id}/share`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: shareUserId, role: shareRole })
+      });
+      setIsSharing(false);
+      alert('Note shared successfully!');
+    } catch (e) { console.error('Failed to share note', e); }
   };
 
   const visibleNotes = notes.filter(n => 
@@ -215,27 +248,85 @@ function App() {
                 <ChevronRight size={14} />
                 <span className="text-gray-300">{editorTitle}</span>
               </div>
-              <button 
-                onClick={saveNote}
-                className="flex items-center gap-2 px-4 py-1.5 bg-[#1a1d27] hover:bg-blue-500/10 hover:text-blue-400 border border-[#252933] hover:border-blue-500/30 rounded-lg text-sm font-medium transition-all"
-              >
-                <Save size={16} />
-                Save
-              </button>
+              <div className="flex items-center gap-2">
+                {(selectedNote.role === 'owner' || selectedNote.role === 'admin') && (
+                  <button 
+                    onClick={() => setIsSharing(!isSharing)}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${isSharing ? 'bg-blue-500/20 text-blue-400 border border-blue-500/50' : 'bg-[#1a1d27] hover:bg-gray-800 text-gray-300 border border-[#252933]'}`}
+                  >
+                    <Share2 size={16} />
+                    Share
+                  </button>
+                )}
+                {(selectedNote.role === 'owner' || selectedNote.role === 'admin') && (
+                  <button 
+                    onClick={deleteNote}
+                    className="flex items-center gap-2 px-3 py-1.5 bg-[#1a1d27] hover:bg-red-500/10 hover:text-red-400 border border-[#252933] hover:border-red-500/30 rounded-lg text-sm font-medium transition-all text-gray-300"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
+                {selectedNote.role !== 'viewer' && (
+                  <button 
+                    onClick={saveNote}
+                    className="flex items-center gap-2 px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-all shadow-[0_0_10px_rgba(37,99,235,0.3)] ml-2"
+                  >
+                    <Save size={16} />
+                    Save
+                  </button>
+                )}
+              </div>
             </div>
+
+            {isSharing && (
+              <div className="bg-[#13161e] border-b border-[#252933] p-4 flex items-center justify-center gap-4 text-sm z-0">
+                <div className="flex items-center gap-2 text-gray-400">
+                  <Users size={16} />
+                  Share with:
+                </div>
+                <select 
+                  className="bg-[#1a1d27] border border-[#252933] text-gray-200 rounded px-3 py-1.5 focus:outline-none focus:border-blue-500"
+                  value={shareUserId}
+                  onChange={(e) => setShareUserId(e.target.value)}
+                >
+                  <option value="" disabled>Select User</option>
+                  {users.filter(u => u.user_id !== currentUser?.user_id).map(u => (
+                    <option key={u.user_id} value={u.user_id}>{u.name}</option>
+                  ))}
+                </select>
+                <select 
+                  className="bg-[#1a1d27] border border-[#252933] text-gray-200 rounded px-3 py-1.5 focus:outline-none focus:border-blue-500"
+                  value={shareRole}
+                  onChange={(e) => setShareRole(e.target.value)}
+                >
+                  <option value="viewer">Viewer</option>
+                  <option value="editor">Editor</option>
+                  <option value="admin">Admin</option>
+                </select>
+                <button 
+                  onClick={shareNote}
+                  disabled={!shareUserId}
+                  className="px-4 py-1.5 bg-blue-500/20 text-blue-400 border border-blue-500/30 hover:bg-blue-500/30 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Confirm
+                </button>
+              </div>
+            )}
             
             <div className="flex-1 overflow-y-auto p-12 max-w-4xl mx-auto w-full">
               <input
                 type="text"
                 value={editorTitle}
                 onChange={(e) => setEditorTitle(e.target.value)}
-                className="w-full bg-transparent text-4xl font-bold text-gray-100 placeholder-gray-700 outline-none mb-8"
+                readOnly={selectedNote.role === 'viewer'}
+                className={`w-full bg-transparent text-4xl font-bold text-gray-100 placeholder-gray-700 outline-none mb-8 ${selectedNote.role === 'viewer' ? 'cursor-not-allowed opacity-80' : ''}`}
                 placeholder="Note Title"
               />
               <textarea
                 value={editorContent}
                 onChange={(e) => setEditorContent(e.target.value)}
-                className="w-full h-[60vh] bg-transparent text-gray-300 leading-relaxed outline-none resize-none placeholder-gray-700"
+                readOnly={selectedNote.role === 'viewer'}
+                className={`w-full h-[60vh] bg-transparent text-gray-300 leading-relaxed outline-none resize-none placeholder-gray-700 ${selectedNote.role === 'viewer' ? 'cursor-not-allowed opacity-80' : ''}`}
                 placeholder="Start typing your note here..."
               />
               
