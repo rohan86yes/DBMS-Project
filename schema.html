@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Note-Taking App — Relational Schema</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161e;
+    --border: #252933;
+    --accent: #5b8cff;
+    --accent2: #ff6b6b;
+    --accent3: #52e3a6;
+    --accent4: #ffd166;
+    --accent5: #c77dff;
+    --accent6: #ff9f43;
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --pk: #ffd166;
+    --fk: #52e3a6;
+    --new-badge: #ff6b6b;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    min-height: 100vh;
+    padding: 40px 20px 60px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.6rem, 4vw, 2.8rem);
+    font-weight: 800;
+    letter-spacing: -1px;
+    color: #fff;
+  }
+
+  header h1 span { color: var(--accent); }
+
+  header p {
+    color: var(--muted);
+    font-size: 0.78rem;
+    margin-top: 8px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .legend {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 40px;
+    font-size: 0.72rem;
+  }
+
+  .legend-item { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 2px; }
+  .dot.pk { background: var(--pk); }
+  .dot.fk { background: var(--fk); }
+  .dot.new { background: var(--new-badge); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 24px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  .table-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+  }
+
+  .table-card.new-table {
+    border-color: rgba(255,107,107,0.35);
+    box-shadow: 0 0 0 1px rgba(255,107,107,0.15);
+  }
+
+  .card-header {
+    padding: 14px 18px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .table-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .badge {
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 3px 8px;
+    border-radius: 99px;
+    text-transform: uppercase;
+  }
+
+  .badge.new { background: rgba(255,107,107,0.15); color: var(--new-badge); border: 1px solid rgba(255,107,107,0.3); }
+  .badge.original { background: rgba(91,140,255,0.12); color: var(--accent); border: 1px solid rgba(91,140,255,0.25); }
+
+  .columns { padding: 10px 0; }
+
+  .col-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 18px;
+    font-size: 0.76rem;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    transition: background 0.15s;
+  }
+
+  .col-row:last-child { border-bottom: none; }
+  .col-row:hover { background: rgba(255,255,255,0.03); }
+
+  .col-icon {
+    font-size: 0.62rem;
+    font-weight: 700;
+    padding: 2px 5px;
+    border-radius: 4px;
+    min-width: 26px;
+    text-align: center;
+    letter-spacing: 0.5px;
+  }
+
+  .col-icon.pk { background: rgba(255,209,102,0.15); color: var(--pk); border: 1px solid rgba(255,209,102,0.3); }
+  .col-icon.fk { background: rgba(82,227,166,0.12); color: var(--fk); border: 1px solid rgba(82,227,166,0.25); }
+  .col-icon.col { background: rgba(255,255,255,0.05); color: var(--muted); border: 1px solid rgba(255,255,255,0.08); }
+
+  .col-name { flex: 1; color: var(--text); }
+  .col-name.underline { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+
+  .col-type { color: var(--muted); font-size: 0.68rem; }
+
+  .ref-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    padding: 8px 18px 6px;
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
+  }
+
+  .ref-label span { color: var(--fk); }
+
+  .accentbar {
+    height: 3px;
+    width: 100%;
+  }
+
+  .color-1 { background: linear-gradient(90deg, var(--accent), #8bb4ff); }
+  .color-2 { background: linear-gradient(90deg, var(--accent3), #80ffcc); }
+  .color-3 { background: linear-gradient(90deg, var(--accent4), #ffe599); }
+  .color-4 { background: linear-gradient(90deg, var(--accent5), #e0aaff); }
+  .color-5 { background: linear-gradient(90deg, var(--accent2), #ff9f9f); }
+  .color-6 { background: linear-gradient(90deg, var(--accent6), #ffc107); }
+  .color-7 { background: linear-gradient(90deg, #38bdf8, #7dd3fc); }
+
+  .note-box {
+    max-width: 1100px;
+    margin: 36px auto 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 22px;
+    font-size: 0.73rem;
+    line-height: 1.8;
+    color: var(--muted);
+  }
+
+  .note-box h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.8rem;
+    color: var(--text);
+    margin-bottom: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .note-box ul { padding-left: 18px; }
+  .note-box li { margin-bottom: 4px; }
+  .note-box li strong { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1># Relational <span>Schema</span></h1>
+  <p>Note-Taking App — Full Database Design</p>
+</header>
+
+<div class="legend">
+  <div class="legend-item"><div class="dot pk"></div> Primary Key (PK)</div>
+  <div class="legend-item"><div class="dot fk"></div> Foreign Key (FK)</div>
+  <div class="legend-item"><div class="dot new"></div> New Table</div>
+</div>
+
+<div class="grid">
+
+  <!-- USERS -->
+  <div class="table-card">
+    <div class="accentbar color-1"></div>
+    <div class="card-header">
+      <span class="table-name">Users</span>
+      <span class="badge original">Original</span>
+    </div>
+    <div class="columns">
+      <div class="col-row">
+        <span class="col-icon pk">PK</span>
+        <span class="col-name underline">user_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">name</span>
+        <span class="col-type">VARCHAR</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">email</span>
+        <span class="col-type">VARCHAR</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">created_at</span>
+        <span class="col-type">TIMESTAMP</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTES -->
+  <div class="table-card">
+    <div class="accentbar color-3"></div>
+    <div class="card-header">
+      <span class="table-name">Notes</span>
+      <span class="badge original">Original</span>
+    </div>
+    <div class="columns">
+      <div class="col-row">
+        <span class="col-icon pk">PK</span>
+        <span class="col-name underline">note_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">title</span>
+        <span class="col-type">VARCHAR</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon fk">FK</span>
+        <span class="col-name">owner_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon fk">FK</span>
+        <span class="col-name">folder_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">created_at</span>
+        <span class="col-type">TIMESTAMP</span>
+      </div>
+    </div>
+    <div class="ref-label">owner_id → <span>Users(user_id)</span> &nbsp;|&nbsp; folder_id → <span>Folders(folder_id)</span></div>
+  </div>
+
+  <!-- NOTE_VERSIONS -->
+  <div class="table-card">
+    <div class="accentbar color-2"></div>
+    <div class="card-header">
+      <span class="table-name">Note_Versions</span>
+      <span class="badge original">Original</span>
+    </div>
+    <div class="columns">
+      <div class="col-row">
+        <span class="col-icon pk">PK</span>
+        <span class="col-name underline">version_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon fk">FK</span>
+        <span class="col-name underline">note_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">content</span>
+        <span class="col-type">TEXT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">created_at</span>
+        <span class="col-type">TIMESTAMP</span>
+      </div>
+    </div>
+    <div class="ref-label">note_id → <span>Notes(note_id)</span></div>
+  </div>
+
+  <!-- PERMISSIONS -->
+  <div class="table-card">
+    <div class="accentbar color-4"></div>
+    <div class="card-header">
+      <span class="table-name">Permissions</span>
+      <span class="badge original">Original</span>
+    </div>
+    <div class="columns">
+      <div class="col-row">
+        <span class="col-icon pk">PK</span>
+        <span class="col-name underline">note_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon pk">PK</span>
+        <span class="col-name underline">user_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">role</span>
+        <span class="col-type">ENUM(viewer, editor, admin)</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">granted_at</span>
+        <span class="col-type">TIMESTAMP</span>
+      </div>
+    </div>
+    <div class="ref-label">note_id → <span>Notes(note_id)</span> &nbsp;|&nbsp; user_id → <span>Users(user_id)</span></div>
+  </div>
+
+  <!-- FOLDERS (NEW) -->
+  <div class="table-card new-table">
+    <div class="accentbar color-5"></div>
+    <div class="card-header">
+      <span class="table-name">Folders</span>
+      <span class="badge new">New</span>
+    </div>
+    <div class="columns">
+      <div class="col-row">
+        <span class="col-icon pk">PK</span>
+        <span class="col-name underline">folder_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">name</span>
+        <span class="col-type">VARCHAR</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon fk">FK</span>
+        <span class="col-name">owner_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon fk">FK</span>
+        <span class="col-name">parent_folder_id</span>
+        <span class="col-type">INT (nullable)</span>
+      </div>
+    </div>
+    <div class="ref-label">owner_id → <span>Users(user_id)</span> &nbsp;|&nbsp; parent_folder_id → <span>Folders(folder_id)</span></div>
+  </div>
+
+  <!-- TAGS (NEW) -->
+  <div class="table-card new-table">
+    <div class="accentbar color-6"></div>
+    <div class="card-header">
+      <span class="table-name">Tags</span>
+      <span class="badge new">New</span>
+    </div>
+    <div class="columns">
+      <div class="col-row">
+        <span class="col-icon pk">PK</span>
+        <span class="col-name underline">tag_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">name</span>
+        <span class="col-type">VARCHAR</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon fk">FK</span>
+        <span class="col-name">created_by</span>
+        <span class="col-type">INT</span>
+      </div>
+    </div>
+    <div class="ref-label">created_by → <span>Users(user_id)</span></div>
+  </div>
+
+  <!-- NOTE_TAGS (NEW) -->
+  <div class="table-card new-table">
+    <div class="accentbar color-7"></div>
+    <div class="card-header">
+      <span class="table-name">Note_Tags</span>
+      <span class="badge new">New</span>
+    </div>
+    <div class="columns">
+      <div class="col-row">
+        <span class="col-icon pk">PK</span>
+        <span class="col-name underline">note_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon pk">PK</span>
+        <span class="col-name underline">tag_id</span>
+        <span class="col-type">INT</span>
+      </div>
+    </div>
+    <div class="ref-label">note_id → <span>Notes(note_id)</span> &nbsp;|&nbsp; tag_id → <span>Tags(tag_id)</span></div>
+  </div>
+
+  <!-- COMMENTS (NEW) -->
+  <div class="table-card new-table">
+    <div class="accentbar color-4"></div>
+    <div class="card-header">
+      <span class="table-name">Comments</span>
+      <span class="badge new">New</span>
+    </div>
+    <div class="columns">
+      <div class="col-row">
+        <span class="col-icon pk">PK</span>
+        <span class="col-name underline">comment_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon fk">FK</span>
+        <span class="col-name">note_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon fk">FK</span>
+        <span class="col-name">author_id</span>
+        <span class="col-type">INT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">body</span>
+        <span class="col-type">TEXT</span>
+      </div>
+      <div class="col-row">
+        <span class="col-icon col">—</span>
+        <span class="col-name">created_at</span>
+        <span class="col-type">TIMESTAMP</span>
+      </div>
+    </div>
+    <div class="ref-label">note_id → <span>Notes(note_id)</span> &nbsp;|&nbsp; author_id → <span>Users(user_id)</span></div>
+  </div>
+
+</div>
+
+<div class="note-box">
+  <h3>📝 Fixes & Additions Explained</h3>
+  <ul>
+    <li><strong>Note_Versions</strong> — fixed: composite PK changed to a single <em>version_id</em> PK; note_id is now properly a FK.</li>
+    <li><strong>Permissions</strong> — fixed: composite PK (note_id + user_id); both columns are FKs referencing their parent tables. Added role enum values.</li>
+    <li><strong>Notes</strong> — fixed: owner_id is now a proper FK → Users. Added folder_id FK → Folders.</li>
+    <li><strong>Folders</strong> (new) — organise notes into nested folders. Self-referencing parent_folder_id enables sub-folders.</li>
+    <li><strong>Tags + Note_Tags</strong> (new) — many-to-many between Notes and Tags via a junction table.</li>
+    <li><strong>Comments</strong> (new) — users can leave comments on notes; links back to both Notes and Users.</li>
+  </ul>
+</div>
+
+</body>
+</html>
